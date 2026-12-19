@@ -68,7 +68,7 @@ def _walk(obj):
 def parse_threads(page_html: str) -> list[dict]:
     """Dealabs embarque les données de chaque deal en JSON dans des attributs data-vue3."""
     deals = {}
-    for raw in re.findall(r'data-vue3="([^"]+)"', page_html):
+    for _, raw in re.findall(r"""data-vue3=(['"])(.*?)\1""", page_html, re.S):
         try:
             data = json.loads(html.unescape(raw))
         except json.JSONDecodeError:
@@ -91,9 +91,7 @@ def normalize(t: dict) -> dict | None:
         if isinstance(merchant, dict):
             merchant = merchant.get("merchantName") or merchant.get("name")
         slug = t.get("titleSlug")
-        link = t.get("shareableLink") or t.get("link") if not slug else f"{BASE}/bons-plans/{slug}-{tid}"
-        if not link or not str(link).startswith("http"):
-            link = f"{BASE}/bons-plans/{slug or 'deal'}-{tid}"
+        link = t.get("shareableLink") or (f"{BASE}/bons-plans/{slug}-{tid}" if slug else f"{BASE}/share-deal/{tid}")
         return {
             "id": tid,
             "title": t.get("title", "(sans titre)"),
@@ -141,12 +139,12 @@ def format_msg(d: dict, kind: str) -> str:
     if d["published"]:
         mins = int((time.time() - d["published"]) / 60)
         age = f" · il y a {mins} min" if mins < 120 else f" · il y a {mins // 60} h"
-    lines = [f"{head}{age}", f"<b>{html.escape(d['title'])}</b>"]
+    lines = [f"{head}{age}", f"<b>{html.escape(d['title'], quote=False)}</b>"]
     price, old = fmt_price(d["price"]), fmt_price(d["old_price"])
     if price:
         lines.append(f"💶 {price}" + (f" (au lieu de {old})" if old else ""))
     if d["merchant"]:
-        lines.append(f"🏬 {html.escape(str(d['merchant']))}")
+        lines.append(f"🏬 {html.escape(str(d['merchant']), quote=False)}")
     if kind == "error":
         lines.append(f"🌡️ {d['temperature']:.0f}°")
     lines.append(d["link"])
